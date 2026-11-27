@@ -8,4 +8,5 @@ enum IntegrationTypeEnum
 {
     case EmbeddedCheckout;
     case HostedPaymentPage;
+    case Express;
 }

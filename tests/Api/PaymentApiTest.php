@@ -20,6 +20,7 @@ use NexiCheckout\Model\Request\FullRefundCharge;
 use NexiCheckout\Model\Request\Item;
 use NexiCheckout\Model\Request\MyReference;
 use NexiCheckout\Model\Request\Payment;
+use NexiCheckout\Model\Request\Payment\ExpressCheckout;
 use NexiCheckout\Model\Request\Payment\HostedCheckout;
 use NexiCheckout\Model\Request\Payment\MethodConfiguration;
 use NexiCheckout\Model\Request\PaymentMethods;
@@ -100,6 +101,96 @@ final class PaymentApiTest extends TestCase
         $result = $sut->createEmbeddedPayment($this->createPaymentRequest());
 
         $this->assertEquals(new \DateTimeImmutable('2026-10-08T14:15:22Z'), $result->getExpiresAt());
+    }
+
+    public function testItCreatesExpressPayment(): void
+    {
+        $response = $this->createResponse([
+            'paymentId' => 'express-payment-id',
+        ], 201);
+        $client = $this->createMock(HttpClient::class);
+        $client->expects($this->once())
+            ->method('post')
+            ->with('/v1/payments', $this->callback(function (string $body): bool {
+                $payload = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+
+                $this->assertSame('Express', $payload['checkout']['integrationType']);
+                $this->assertSame('https://shop.example.com/product', $payload['checkout']['url']);
+                $this->assertSame('https://shop.example.com/terms', $payload['checkout']['termsUrl']);
+                $this->assertSame(100, $payload['order']['amount']);
+
+                return true;
+            }))
+            ->willReturn($response);
+        $payment = new Payment(
+            $this->createPaymentRequest()->getOrder(),
+            new ExpressCheckout(
+                url: 'https://shop.example.com/product',
+                termsUrl: 'https://shop.example.com/terms',
+            ),
+        );
+
+        $result = (new PaymentApi($client))->createExpressPayment($payment);
+
+        $this->assertSame('express-payment-id', $result->getPaymentId());
+        $this->assertNull($result->getExpiresAt());
+    }
+
+    public function testItCreatesExpressPaymentWithExpiresAt(): void
+    {
+        $response = $this->createResponse([
+            'paymentId' => 'express-payment-id',
+            'expiresAt' => '2026-10-08T14:15:22Z',
+        ], 201);
+        $sut = $this->createPaymentApi($response, $this->createStub(StreamFactoryInterface::class));
+        $payment = new Payment(
+            $this->createPaymentRequest()->getOrder(),
+            new ExpressCheckout('https://shop.example.com/product', 'https://shop.example.com/terms'),
+        );
+
+        $result = $sut->createExpressPayment($payment);
+
+        $this->assertEquals(new \DateTimeImmutable('2026-10-08T14:15:22Z'), $result->getExpiresAt());
+    }
+
+    public function testItUpdatesTheOrderForAnExpressPayment(): void
+    {
+        $client = $this->createMock(HttpClient::class);
+        $client->expects($this->once())
+            ->method('post')
+            ->willReturn($this->createResponse([
+                'paymentId' => 'express-payment-id',
+            ], 201));
+        $updateOrder = $this->createUpdateOrderRequest();
+        $client->expects($this->once())
+            ->method('put')
+            ->with('/v1/payments/express-payment-id/orderitems', json_encode($updateOrder))
+            ->willReturn($this->createResponse([], 204));
+        $sut = new PaymentApi($client);
+
+        $result = $sut->createExpressPayment(new Payment(
+            $this->createPaymentRequest()->getOrder(),
+            new ExpressCheckout('https://shop.example.com/product', 'https://shop.example.com/terms'),
+        ));
+        $sut->updatePaymentOrder($result->getPaymentId(), $updateOrder);
+    }
+
+    public function testItThrowsExceptionOnClientErrorCreatingExpressPayment(): void
+    {
+        $this->expectException(ClientErrorPaymentApiException::class);
+
+        $response = $this->createResponse([
+            'errors' => [
+                'checkout.url' => ['Invalid checkout URL'],
+            ],
+        ], 400);
+        $sut = $this->createPaymentApi($response, $this->createStub(StreamFactoryInterface::class));
+        $payment = new Payment(
+            $this->createPaymentRequest()->getOrder(),
+            new ExpressCheckout('https://shop.example.com/product', 'https://shop.example.com/terms'),
+        );
+
+        $sut->createExpressPayment($payment);
     }
 
     public function testItCreatesCardPayment(): void

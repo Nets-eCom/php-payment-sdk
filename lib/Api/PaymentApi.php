@@ -26,6 +26,7 @@ use NexiCheckout\Model\Request\UpdateOrder;
 use NexiCheckout\Model\Result\CardPaymentResult;
 use NexiCheckout\Model\Result\ChargeResult;
 use NexiCheckout\Model\Result\Payment\PaymentWithEmbeddedCheckoutResult;
+use NexiCheckout\Model\Result\Payment\PaymentWithExpressCheckoutResult;
 use NexiCheckout\Model\Result\Payment\PaymentWithHostedCheckoutResult;
 use NexiCheckout\Model\Result\PaymentMethodsResult\PaymentMethodsResult;
 use NexiCheckout\Model\Result\RefundChargeResult;
@@ -81,6 +82,15 @@ class PaymentApi
     public function createEmbeddedPayment(Payment $payment): PaymentWithEmbeddedCheckoutResult
     {
         return PaymentWithEmbeddedCheckoutResult::fromJson($this->createPaymentContent($payment));
+    }
+
+    /**
+     * @throws PaymentApiException
+     * @throws \JsonException
+     */
+    public function createExpressPayment(Payment $payment): PaymentWithExpressCheckoutResult
+    {
+        return PaymentWithExpressCheckoutResult::fromJson($this->createPaymentContent($payment));
     }
 
     /**

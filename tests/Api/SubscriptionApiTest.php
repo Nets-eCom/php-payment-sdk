@@ -133,6 +133,7 @@ final class SubscriptionApiTest extends TestCase
     public function testItThrowsExceptionOnServerErrorRetrieveUnscheduledSubscriptionByExternalReference(): void
     {
         $this->expectException(PaymentApiException::class);
+        $this->expectExceptionCode(500);
 
         $response = $this->createResponse([], 500);
 

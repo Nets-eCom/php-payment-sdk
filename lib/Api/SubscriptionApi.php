@@ -530,13 +530,13 @@ class SubscriptionApi
     private function createPaymentApiException(int $code, string $contents): PaymentApiException
     {
         return match (true) {
-            $code >= 300 && $code < 400 => new PaymentApiException('Redirection not supported'),
-            $code === 400 => new ClientErrorPaymentApiException(\sprintf('Client error: %s', $contents), $contents),
-            $code === 401 => new PaymentApiException(\sprintf('Unauthorized: %s', $contents)),
-            $code === 404 => new PaymentApiException(\sprintf('Client error: %s', $contents)),
-            $code >= 402 && $code < 500 => new InternalErrorPaymentApiException($contents),
-            $code >= 500 && $code < 600 => new PaymentApiException(\sprintf('Server error occurred: %s', $contents)),
-            default => new PaymentApiException(\sprintf('Unexpected status code: %d', $code)),
+            $code >= 300 && $code < 400 => new PaymentApiException('Redirection not supported', $code),
+            $code === 400 => new ClientErrorPaymentApiException(\sprintf('Client error: %s', $contents), $contents, $code),
+            $code === 401 => new PaymentApiException(\sprintf('Unauthorized: %s', $contents), $code),
+            $code === 404 => new PaymentApiException(\sprintf('Client error: %s', $contents), $code),
+            $code >= 402 && $code < 500 => new InternalErrorPaymentApiException($contents, httpStatus: $code),
+            $code >= 500 && $code < 600 => new PaymentApiException(\sprintf('Server error occurred: %s', $contents), $code),
+            default => new PaymentApiException(\sprintf('Unexpected status code: %d', $code), $code),
         };
     }
 

@@ -290,6 +290,7 @@ final class PaymentApiTest extends TestCase
     public function testItThrowsExceptionOnUnauthorizedApi(): void
     {
         $this->expectException(UnauthorizedApiException::class);
+        $this->expectExceptionCode(401);
 
         $response = $this->createResponse([], 401);
 
@@ -300,6 +301,7 @@ final class PaymentApiTest extends TestCase
     public function testItThrowsExceptionOnRateLimitExceeded(): void
     {
         $this->expectException(RateLimitExceededException::class);
+        $this->expectExceptionCode(429);
 
         $response = $this->createResponse([], 429);
 

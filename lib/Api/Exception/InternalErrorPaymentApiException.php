@@ -19,15 +19,16 @@ class InternalErrorPaymentApiException extends PaymentApiException
      */
     public function __construct(
         string $contents,
-        ?\Throwable $previous = null
+        ?\Throwable $previous = null,
+        int $httpStatus = 0
     ) {
-        parent::__construct(\sprintf('Internal API error: %s', $contents), previous: $previous);
+        parent::__construct(\sprintf('Internal API error: %s', $contents), $httpStatus, $previous);
 
-        $error = json_decode($contents, true, 512, \JSON_THROW_ON_ERROR);
-
-        $this->internalCode = ErrorCodeEnum::from((int) $error['code']);
-        $this->internalMessage = $error['message'];
-        $this->source = $error['source'];
+        $error = $contents === '' ? [] : json_decode($contents, true, 512, \JSON_THROW_ON_ERROR);
+        $code = filter_var($error['code'] ?? null, FILTER_VALIDATE_INT);
+        $this->internalCode = ($code === false ? null : ErrorCodeEnum::tryFrom($code)) ?? ErrorCodeEnum::Unknown;
+        $this->internalMessage = is_string($error['message'] ?? null) ? $error['message'] : '';
+        $this->source = is_string($error['source'] ?? null) ? $error['source'] : '';
     }
 
     public function getInternalMessage(): string
